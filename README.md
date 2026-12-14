@@ -202,7 +202,7 @@ export key2=superSecretPassword2
 
 To export them into shell environment variables:
 ```bash
-eval $(treasury export development/webapp/)
+eval "$(treasury export development/webapp/)"
 ```
 
 ### Run a command with secrets
