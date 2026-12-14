@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/AirHelp/treasury/client"
-	"github.com/AirHelp/treasury/cmd"
 	test "github.com/AirHelp/treasury/test/backend"
 )
 
@@ -40,7 +39,7 @@ func TestExport(t *testing.T) {
 		},
 	}
 	for _, scenario := range scenarios {
-		exportString, err := treasury.Export(scenario.key, cmd.ExportString, map[string]string{})
+		exportString, err := treasury.ExportShell(scenario.key)
 		if err != nil {
 			t.Error(err)
 		}
@@ -55,7 +54,7 @@ func TestExport(t *testing.T) {
 func formatExportString(keyValue map[string]string) []string {
 	exportStrings := make([]string, 0, len(keyValue))
 	for key, value := range keyValue {
-		valueToExport := fmt.Sprintf(cmd.ExportString, filepath.Base(key), value)
+		valueToExport := fmt.Sprintf("export %s=%s\n", filepath.Base(key), client.ShellQuote(value))
 		exportStrings = append(exportStrings, valueToExport)
 	}
 	return exportStrings

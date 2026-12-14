@@ -4,16 +4,48 @@ import (
 	"bytes"
 	"fmt"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 
 	"github.com/AirHelp/treasury/utils"
 )
 
+// shellVarNameRegex matches names that are valid POSIX shell variable names.
+var shellVarNameRegex = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+
 // Export returns secrets in given format.
 // It should be provided in singleKeyExportFormat
 // e.g.: singleKeyExportFormat = "export %s='%s'\n"
 func (c *Client) Export(key, singleKeyExportFormat string, appendMap map[string]string) (string, error) {
+	return c.export(key, appendMap, func(name, value string) (string, error) {
+		return fmt.Sprintf(singleKeyExportFormat, name, value), nil
+	})
+}
+
+// ExportShell returns secrets as `export NAME='VALUE'` lines that are safe
+// to be evaluated by a POSIX shell (e.g. `eval $(treasury export ...)`).
+// Values are single-quoted with embedded `'` escaped, and key names that are
+// not valid shell variable names are rejected.
+func (c *Client) ExportShell(key string) (string, error) {
+	return c.export(key, map[string]string{}, shellExportLine)
+}
+
+func shellExportLine(name, value string) (string, error) {
+	if !shellVarNameRegex.MatchString(name) {
+		return "", fmt.Errorf("key name %q is not a valid shell variable name", name)
+	}
+	return fmt.Sprintf("export %s=%s\n", name, ShellQuote(value)), nil
+}
+
+// ShellQuote wraps s in single quotes so that a POSIX shell treats it
+// as a single literal word. Each embedded single quote is replaced with
+// the sequence: quote, backslash, quote, quote.
+func ShellQuote(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
+
+func (c *Client) export(key string, appendMap map[string]string, format func(name, value string) (string, error)) (string, error) {
 	var secrets []*Secret
 	var err error
 	// if we get valid prefix we use ReadGroup method
@@ -42,7 +74,11 @@ func (c *Client) Export(key, singleKeyExportFormat string, appendMap map[string]
 	for _, key := range sortedKeys {
 		secret := keySecretMap[key]
 		secret.Value = fmt.Sprintf("%s%s", secret.Value, appendMap[filepath.Base(secret.Key)])
-		fmt.Fprintf(&buffer, singleKeyExportFormat, filepath.Base(secret.Key), secret.Value)
+		line, err := format(filepath.Base(secret.Key), secret.Value)
+		if err != nil {
+			return "", err
+		}
+		buffer.WriteString(line)
 	}
 	return buffer.String(), nil
 }

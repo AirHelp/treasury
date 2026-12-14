@@ -1,6 +1,9 @@
 package client
 
-import "testing"
+import (
+	"os/exec"
+	"testing"
+)
 
 func Test_validPrefix(t *testing.T) {
 	type args struct {
@@ -32,5 +35,49 @@ func Test_validPrefix(t *testing.T) {
 				t.Errorf("prefixCheck() = %v, want %v", got, tt.want)
 			}
 		})
+	}
+}
+
+func Test_shellExportLine_injection(t *testing.T) {
+	values := []string{
+		"plain",
+		"",
+		"$(id)",
+		"`id`",
+		"foo';id;'bar",
+		"'",
+		"''",
+		"line1\nline2",
+		"x';touch /tmp/treasury-pwned;'",
+		`back\slash "dq" $HOME ${HOME} !bang *glob ; | & > <`,
+	}
+	for _, value := range values {
+		line, err := shellExportLine("TREASURY_TEST_VAR", value)
+		if err != nil {
+			t.Fatalf("unexpected error for %q: %v", value, err)
+		}
+		// Evaluate the generated line in a real POSIX shell and check that
+		// the variable holds exactly the original value and nothing else ran.
+		script := line + `printf '%s' "$TREASURY_TEST_VAR"`
+		out, err := exec.Command("sh", "-c", script).Output()
+		if err != nil {
+			t.Fatalf("sh failed for %q: %v (line: %q)", value, err, line)
+		}
+		if string(out) != value {
+			t.Errorf("value %q round-tripped as %q (line: %q)", value, string(out), line)
+		}
+	}
+}
+
+func Test_shellExportLine_invalidName(t *testing.T) {
+	for _, name := range []string{"", "1ABC", "a-b", "a;id", "$(id)", "a b", "a\nb", "a'b"} {
+		if _, err := shellExportLine(name, "v"); err == nil {
+			t.Errorf("expected error for key name %q", name)
+		}
+	}
+	for _, name := range []string{"A", "_a", "DATABASE_URL", "cockpit_api_pass", "a1"} {
+		if _, err := shellExportLine(name, "v"); err != nil {
+			t.Errorf("unexpected error for key name %q: %v", name, err)
+		}
 	}
 }
