@@ -1,7 +1,10 @@
 package client
 
 import (
+	"os"
 	"os/exec"
+	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -78,6 +81,33 @@ func Test_shellExportLine_invalidName(t *testing.T) {
 	for _, name := range []string{"A", "_a", "DATABASE_URL", "cockpit_api_pass", "a1"} {
 		if _, err := shellExportLine(name, "v"); err != nil {
 			t.Errorf("unexpected error for key name %q: %v", name, err)
+		}
+	}
+}
+
+// Test_shellExportLine_evalCommandSubstitution covers the documented usage
+// `eval "$(treasury export ...)"`, with a hostile file name in the working
+// directory to make sure glob expansion cannot inject commands.
+func Test_shellExportLine_evalCommandSubstitution(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "';printf TREASURY_EXECUTED;#"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	values := []string{" * ", "*", "a  b", "foo';id;'bar", "line1\nline2", "$(id)"}
+	for _, value := range values {
+		line, err := shellExportLine("TREASURY_TEST_VAR", value)
+		if err != nil {
+			t.Fatalf("unexpected error for %q: %v", value, err)
+		}
+		cmd := exec.Command("sh", "-c", `eval "$(cat)"; printf '%s' "$TREASURY_TEST_VAR"`)
+		cmd.Dir = dir
+		cmd.Stdin = strings.NewReader(line)
+		out, err := cmd.Output()
+		if err != nil {
+			t.Fatalf("sh failed for %q: %v (line: %q)", value, err, line)
+		}
+		if string(out) != value {
+			t.Errorf("value %q round-tripped as %q (line: %q)", value, string(out), line)
 		}
 	}
 }

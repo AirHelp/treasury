@@ -24,7 +24,7 @@ func (c *Client) Export(key, singleKeyExportFormat string, appendMap map[string]
 }
 
 // ExportShell returns secrets as `export NAME='VALUE'` lines that are safe
-// to be evaluated by a POSIX shell (e.g. `eval $(treasury export ...)`).
+// to be evaluated by a POSIX shell (e.g. `eval "$(treasury export ...)"`).
 // Values are single-quoted with embedded `'` escaped, and key names that are
 // not valid shell variable names are rejected.
 func (c *Client) ExportShell(key string) (string, error) {
