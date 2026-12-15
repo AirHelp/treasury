@@ -54,6 +54,8 @@ signs:
       - "--bundle=${signature}"
       - "${artifact}"
       - "--yes"
+    # Show cosign output: a local keyless sign prints the OIDC login URL/code.
+    output: true
 snapshot:
   version_template: "{{ .Tag }}-next"
 changelog:
