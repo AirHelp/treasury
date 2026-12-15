@@ -196,13 +196,13 @@ development/webapp/key2 => superSecretPassword2
 To see exported values:
 ```bash
 > treasury export development/webapp/
-export key1=superSecretPassword1
-export key2=superSecretPassword2
+export key1='superSecretPassword1'
+export key2='superSecretPassword2'
 ```
 
 To export them into shell environment variables:
 ```bash
-eval $(treasury export development/webapp/)
+eval "$(treasury export development/webapp/)"
 ```
 
 ### Run a command with secrets
