@@ -8,8 +8,6 @@ GO_LDFLAGS = -X $(GIT_IMPORT).gitCommit=$(GIT_COMMIT) \
 	-X $(GIT_IMPORT).gitTreeState=$(GIT_TREE_STATE) \
 	-X $(GIT_IMPORT).buildDate=$(BUILD_TIME)
 
-TREASURY_VERSION?=$(shell awk -F\" '/^const version/ { print $$2; exit }' version/version.go)
-
 default: test
 
 docker-test-build:
@@ -42,32 +40,8 @@ build: test
 		done \
 	done
 
-_check_deps:
-	@which hub >/dev/null || { echo 'No hub cli installed. Exiting...'; exit 1; }
-	@which aws >/dev/null || { echo 'No awscli installed. Exiting...'; exit 1; }
-
-_github_release:
-	hub release create \
-		-a pkg/treasury-darwin-amd64.tar.bz2 \
-		-a pkg/treasury-linux-amd64.tar.bz2 \
-		-a pkg/treasury-darwin-arm64.tar.bz2 \
-		-a pkg/treasury-linux-arm64.tar.bz2 \
-		-m ${TREASURY_VERSION} \
-		${TREASURY_VERSION}
-
-_s3_release:
-	@for distro in ${BUILD_DISTROS}; do \
-	    for arch in ${BUILD_ARCH}; do \
-			AWS_PROFILE=production aws s3 cp --acl public-read \
-				pkg/treasury-$${distro}-$${arch}.tar.bz2 s3://airhelp-devops-binaries/treasury/${TREASURY_VERSION}/treasury-$${distro}-$${arch}.tar.bz2; \
-			shasum -a 256 pkg/treasury-$${distro}-$${arch}.tar.bz2; \
-			AWS_PROFILE=production aws s3 cp --acl public-read \
-				pkg/treasury-$${distro}-$${arch}.zip s3://airhelp-devops-binaries/treasury/${TREASURY_VERSION}/treasury-$${distro}-$${arch}.zip; \
-			shasum -a 256 pkg/treasury-$${distro}-$${arch}.zip; \
-		done \
-	done
-
-release: build _check_deps _github_release _s3_release
+# Releases are built, signed (cosign) and published by goreleaser, see .goreleaser.yml.
+# Do not upload unsigned binaries by hand.
 
 dev:
 	go build

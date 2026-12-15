@@ -6,7 +6,7 @@ import (
 )
 
 // treasury version should be changed here
-const version = "v0.15.1"
+const version = "v0.16.0"
 
 // This will be filled in by the compiler.
 var (

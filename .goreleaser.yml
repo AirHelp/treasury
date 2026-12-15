@@ -38,6 +38,24 @@ archives:
     
 checksum:
   name_template: "checksums.txt"
+
+# Sign checksums.txt with cosign (keyless, Sigstore). The resulting bundle
+# lets anyone verify every archive independently of where it is hosted:
+#   cosign verify-blob --bundle checksums.txt.sigstore.json \
+#     --certificate-identity-regexp '<releaser identity>' \
+#     --certificate-oidc-issuer '<issuer>' checksums.txt
+#   sha256sum --ignore-missing -c checksums.txt
+signs:
+  - cmd: cosign
+    artifacts: checksum
+    signature: "${artifact}.sigstore.json"
+    args:
+      - sign-blob
+      - "--bundle=${signature}"
+      - "${artifact}"
+      - "--yes"
+    # Show cosign output: a local keyless sign prints the OIDC login URL/code.
+    output: true
 snapshot:
   version_template: "{{ .Tag }}-next"
 changelog:
@@ -79,9 +97,8 @@ brews:
       owner: AirHelp
       name: homebrew-taps
 
-    # Template for the url which is determined by the given Token (github or gitlab)
-    # Default for github is "https://github.com/<repo_owner>/<repo_name>/releases/download/{{ .Tag }}/{{ .ArtifactName }}"
-    url_template: "https://s3-eu-west-1.amazonaws.com/airhelp-devops-binaries/treasury/{{ .Tag }}{{ .ArtifactName }}"
+    # Download from the GitHub release asset (default url_template), not the S3 bucket:
+    # "https://github.com/AirHelp/treasury/releases/download/{{ .Tag }}/{{ .ArtifactName }}"
 
     # Allows you to set a custom download strategy. Note that you'll need
     # to implement the strategy and add it to your tap repository.
