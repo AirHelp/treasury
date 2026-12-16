@@ -1,0 +1,30 @@
+name: SBOM
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+jobs:
+  sbom:
+    name: Upload SBOM to DependencyTrack
+    runs-on: [self-hosted-utils-medium-arm64]
+    continue-on-error: true
+    steps:
+      - name: Generate SBOM
+        id: sbom
+        uses: AirHelp/gh-actions/sbom-generate@master
+        with:
+          scan_type: fs  # no ECR image: SBOM from go.mod/go.sum
+
+      - name: Upload SBOM to DependencyTrack
+        uses: AirHelp/gh-actions/sbom-upload-dependency-track@master
+        with:
+          sbom_path: ${{ steps.sbom.outputs.sbom_path }}
+          project_name: treasury
+          project_version: master
+          parent_project_name: devops
+          dependency_track_api_key: ${{ secrets.DEPENDENCY_TRACK_API_KEY }}
+          is_latest: true
